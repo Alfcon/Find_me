@@ -15,6 +15,8 @@ Everything is stored locally. No account, no cloud sync, no telemetry. The tool 
 ## Quick start: one command
 
 ```bash
+# 0. Get the code (skip this if you already have the folder)
+git clone https://github.com/Alfcon/Find_me.git   # or download the ZIP
 cd Find_me
 
 # 1. Install (Python 3.12+)
@@ -30,6 +32,8 @@ footprint run --open
 **Windows (PowerShell)** — the activation script lives in `Scripts\`, and `python3` is often a Microsoft Store stub, so use `py` or `python`:
 
 ```powershell
+# 0. Get the code (skip this if you already have the folder)
+git clone https://github.com/Alfcon/Find_me.git   # or download the ZIP
 cd Find_me
 
 # 1. Install (Python 3.12+)
