@@ -14,6 +14,18 @@ Everything is stored locally. No account, no cloud sync, no telemetry. The tool 
 
 ## Quick start: one command
 
+Shells differ in where the virtual environment lives and how it is activated. Pick the block for
+your terminal — the `footprint` commands themselves are identical.
+
+| Task | macOS / Linux (bash, zsh) | Windows (PowerShell) |
+|---|---|---|
+| Create the venv | `python3 -m venv .venv` | `py -3.12 -m venv .venv` |
+| Activate the venv | `. .venv/bin/activate` | `.\.venv\Scripts\Activate.ps1` |
+| Set a key for this session | `export HIBP_API_KEY="..."` | `$env:HIBP_API_KEY = "..."` |
+| Keep a key for new sessions | add the `export` to `~/.zshrc` or `~/.bashrc` | `setx HIBP_API_KEY "..."` |
+
+### macOS / Linux (bash or zsh)
+
 ```bash
 # 0. Get the code (skip this if you already have the folder)
 git clone https://github.com/Alfcon/Find_me.git   # or download the ZIP
@@ -21,7 +33,7 @@ cd Find_me
 
 # 1. Install (Python 3.12+)
 python3 -m venv .venv
-. .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1 (see below)
+. .venv/bin/activate
 pip install -e .
 
 # 2. Run the complete audit: profile, searches, checks, page enrichment,
@@ -29,7 +41,10 @@ pip install -e .
 footprint run --open
 ```
 
-**Windows (PowerShell)** — the activation script lives in `Scripts\`, and `python3` is often a Microsoft Store stub, so use `py` or `python`:
+### Windows (PowerShell)
+
+`python3` is often a Microsoft Store stub on Windows, so use `py` or `python`. The virtual
+environment is activated from `Scripts\`, not `bin/`.
 
 ```powershell
 # 0. Get the code (skip this if you already have the folder)
@@ -50,7 +65,10 @@ pip install -e .
 footprint run --open
 ```
 
-`footprint run` prompts for your name, email, phone, city and country if the profile is missing. You can also pass everything in one line:
+`footprint run` prompts for your name, email, phone, city and country if the profile is missing.
+You can also pass everything in one line.
+
+**macOS / Linux (bash, zsh)** — `\` continues the line:
 
 ```bash
 footprint run \
@@ -59,6 +77,19 @@ footprint run \
   --phone "+61 400 000 000" \
   --location "Melbourne, Australia" \
   --country Australia \
+  --open
+```
+
+**Windows (PowerShell)** — the continuation character is a backtick (`` ` ``), not `\`, or put
+the whole command on a single line:
+
+```powershell
+footprint run `
+  --name "Alex Example" `
+  --email "alex@example.com" `
+  --phone "+61 400 000 000" `
+  --location "Melbourne, Australia" `
+  --country Australia `
   --open
 ```
 
@@ -71,10 +102,11 @@ What the single command does, in order:
 5. Includes the removal plan, broker directory, and request templates in the report.
 6. Clears `profile.yaml` unless `--keep-profile` is used.
 
-No install? The module entry point works from the project root (`python -m footprint run --open` on Windows):
+No install? The module entry point works from the project root:
 
 ```bash
-python3 -m footprint run --open
+python3 -m footprint run --open   # macOS / Linux
+python -m footprint run --open    # Windows
 ```
 
 To see the full experience immediately, without any personal data or network requests:
@@ -190,7 +222,9 @@ footprint init \
   --country Australia
 ```
 
-Or copy the example and edit it:
+Or copy the example and edit it.
+
+**macOS / Linux (bash, zsh):**
 
 ```bash
 cp config.example.yaml profile.yaml
@@ -198,7 +232,7 @@ chmod 600 profile.yaml
 $EDITOR profile.yaml
 ```
 
-On Windows (PowerShell):
+**Windows (PowerShell):**
 
 ```powershell
 Copy-Item config.example.yaml profile.yaml
@@ -427,7 +461,10 @@ The score is a soft-saturation curve over the severity weights of **active** fin
 
 ## Optional API keys
 
-Keys are read from environment variables and are never written to the profile or report:
+Keys are read from environment variables and are never written to the profile or report.
+`footprint setup` prints the exact lines for the keys you paste.
+
+**macOS / Linux (bash, zsh):**
 
 ```bash
 export HIBP_API_KEY="..."                 # Have I Been Pwned breach checks
@@ -438,6 +475,21 @@ export GOOGLE_CSE_ID="..."
 export SERPAPI_API_KEY="..."              # SerpAPI (Google results)
 export SERPER_API_KEY="..."               # Serper (Google results; free tier)
 ```
+
+**Windows (PowerShell):**
+
+```powershell
+$env:HIBP_API_KEY = "..."                 # Have I Been Pwned breach checks
+$env:GITHUB_TOKEN = "..."                 # higher GitHub API rate limit
+$env:BRAVE_SEARCH_API_KEY = "..."         # Brave Search API
+$env:GOOGLE_CSE_API_KEY = "..."           # Google Programmable Search
+$env:GOOGLE_CSE_ID = "..."
+$env:SERPAPI_API_KEY = "..."              # SerpAPI (Google results)
+$env:SERPER_API_KEY = "..."               # Serper (Google results; free tier)
+```
+
+These last for the current terminal only. To keep them, add the `export` lines to `~/.zshrc` or
+`~/.bashrc`, or on Windows run `setx HIBP_API_KEY "..."` and open a new terminal.
 
 Enable optional engines in `profile.yaml`:
 
@@ -572,14 +624,16 @@ Serper has a free tier; SerpAPI and Google CSE have free quotas. This avoids scr
 
 ## Development
 
+**macOS / Linux (bash, zsh):**
+
 ```bash
 python3 -m venv .venv
-. .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
+. .venv/bin/activate
 pip install -e .
 python3 -m unittest discover -v
 ```
 
-On Windows (PowerShell):
+**Windows (PowerShell):**
 
 ```powershell
 py -3.12 -m venv .venv
