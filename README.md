@@ -21,7 +21,7 @@ cd Find_me
 
 # 1. Install (Python 3.12+)
 python3 -m venv .venv
-. .venv/bin/activate
+. .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1 (see below)
 pip install -e .
 
 # 2. Run the complete audit: profile, searches, checks, page enrichment,
@@ -574,7 +574,7 @@ Serper has a free tier; SerpAPI and Google CSE have free quotas. This avoids scr
 
 ```bash
 python3 -m venv .venv
-. .venv/bin/activate
+. .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
 pip install -e .
 python3 -m unittest discover -v
 ```
