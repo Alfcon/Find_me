@@ -556,6 +556,19 @@ def _saved_page(state: "_State") -> str:
             '<p class="note warn">No HIBP key is set in this terminal, so breach checks will send '
             "each email to the free XposedOrNot index.</p>"
         )
+    if state.auto_scan:
+        next_note = (
+            "Stopping this server runs <code>footprint scan</code> and then opens the report "
+            "with <code>footprint report --open</code>. Use <code>footprint setup --no-scan</code> "
+            "if you only want the profile written."
+        )
+        stop_label = "Stop setup and run the scan"
+    else:
+        next_note = (
+            "Run <code>footprint scan</code> when you are ready, then "
+            "<code>footprint report --open</code>."
+        )
+        stop_label = "Stop the setup server"
     body = f"""
 <p class="eyebrow">Find My Footprint · local setup</p>
 <h1>Profile saved</h1>
@@ -574,6 +587,7 @@ they stay in your shell environment.</div>
   {breach_note}
   <p class="note">A successful <code>scan</code> deletes the profile after writing the report.
   Use <code>--keep-profile</code> if you want to re-run without re-entering it.</p>
+  <p class="note">{next_note}</p>
   <pre>footprint scan --dry-run   # preview every query first
 footprint scan             # search, check, store findings
 footprint report --open    # rebuild and open the report</pre>
@@ -584,7 +598,7 @@ footprint report --open    # rebuild and open the report</pre>
   <p class="note">Stop the local setup server. You can reopen it later with
   <code>footprint setup</code>; your profile is pre-filled.</p>
   <div class="actions">
-    <button class="ghost" type="submit">Stop the setup server</button>
+    <button class="ghost" type="submit">{stop_label}</button>
     <a href="/?{TOKEN_FIELD}={_esc(token)}">Edit the profile again</a>
   </div>
 </form>
@@ -682,6 +696,7 @@ class _State:
     output: Path
     token: str
     force: bool = False
+    auto_scan: bool = True
     saved: bool = False
     stop: threading.Event = field(default_factory=threading.Event)
     on_save: Callable[[Path], None] | None = None
@@ -889,6 +904,7 @@ class SetupPageServer:
         force: bool = False,
         host: str = "127.0.0.1",
         port: int = 0,
+        auto_scan: bool = True,
         on_save: Callable[[Path], None] | None = None,
         log: Callable[[str], None] | None = None,
     ) -> None:
@@ -902,7 +918,14 @@ class SetupPageServer:
             path = (Path.cwd() / path).resolve()
         self.output = path
         bind_host = "127.0.0.1" if host.strip().casefold() == "localhost" else host.strip()
-        self._state = _State(output=path, token=secrets.token_urlsafe(24), force=force, on_save=on_save, log=log)
+        self._state = _State(
+            output=path,
+            token=secrets.token_urlsafe(24),
+            force=force,
+            auto_scan=auto_scan,
+            on_save=on_save,
+            log=log,
+        )
         self._httpd = _Server((bind_host, port), _Handler, self._state)
         self._closed = False
 

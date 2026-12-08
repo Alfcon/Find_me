@@ -242,6 +242,34 @@ class SetupPageTests(unittest.TestCase):
         self.assertIn("<dt>Identifiers</dt><dd>4</dd>", body)
         self.assertIn("XposedOrNot", body)
 
+    def test_saved_page_says_stopping_runs_the_scan(self):
+        self.post("/save", _profile_fields())
+        _status, body, _headers = self.get("/saved")
+        self.assertIn("Stop setup and run the scan", body)
+        self.assertIn("footprint scan", body)
+
+    def test_saved_page_without_auto_scan_keeps_the_manual_steps(self):
+        other = SetupPageServer(output=self.base / "manual.yaml", port=0, auto_scan=False)
+        thread = threading.Thread(target=other.serve, kwargs={"timeout": 15}, daemon=True)
+        thread.start()
+
+        def _stop() -> None:
+            other.stop()
+            thread.join(5)
+            other.close()
+
+        self.addCleanup(_stop)
+        data = urllib.parse.urlencode(_profile_fields(), doseq=True).encode("utf-8")
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{other.port}/save?t={other.token}",
+            data=data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        with urllib.request.urlopen(request, timeout=10) as response:
+            body = response.read().decode("utf-8")
+        self.assertIn("Stop the setup server", body)
+        self.assertNotIn("Stop setup and run the scan", body)
+
     # -- api keys ------------------------------------------------------
     def test_keys_are_shown_as_commands_and_never_written(self):
         before = sorted(path.name for path in self.base.iterdir())
@@ -302,6 +330,18 @@ class SetupCommandTests(unittest.TestCase):
 
         args = build_parser().parse_args(["setup"])
         self.assertEqual(args.host, "127.0.0.1")
+
+    def test_setup_scans_after_a_save_by_default(self):
+        from footprint.cli import build_parser
+
+        args = build_parser().parse_args(["setup"])
+        self.assertFalse(args.no_scan)
+
+    def test_no_scan_flag_is_parsed(self):
+        from footprint.cli import build_parser
+
+        args = build_parser().parse_args(["setup", "--no-scan"])
+        self.assertTrue(args.no_scan)
 
 
 if __name__ == "__main__":

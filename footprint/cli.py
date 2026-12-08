@@ -153,6 +153,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Stop the page after this many seconds (0 waits until interrupted)",
     )
     p_setup.add_argument("--no-open", action="store_true", help="Print the address instead of opening a browser")
+    p_setup.add_argument(
+        "--no-scan",
+        action="store_true",
+        help="Write the profile and stop; do not run the scan and report afterwards",
+    )
 
     p_run = sub.add_parser(
         "run",
@@ -404,6 +409,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
             force=args.force,
             host=args.host,
             port=args.port,
+            auto_scan=not getattr(args, "no_scan", False),
             on_save=lambda path: console.print(
                 f"\n[green]✓[/green] Profile written to [bold]{escape(str(path))}[/bold]"
             ),
@@ -443,18 +449,70 @@ def cmd_setup(args: argparse.Namespace) -> int:
             webbrowser.open(server.url)
         except Exception:  # a missing browser must not stop the server
             console.print("[dim]Could not open a browser automatically; use the address above.[/dim]")
+    if getattr(args, "no_scan", False):
+        console.print("[dim]The profile is written and kept; no scan runs afterwards.[/dim]")
+    else:
+        console.print(
+            "[dim]Stopping the page runs footprint scan, then opens the report.[/dim]"
+        )
     try:
         server.serve(timeout=timeout)
     except KeyboardInterrupt:
         console.print("\n[dim]Setup page stopped.[/dim]")
     finally:
         server.stop()
-    if server.saved:
-        console.print("\nNext: [bold]footprint scan --dry-run[/bold] to preview the queries.")
-        console.print("Then: [bold]footprint scan[/bold]")
-    else:
+    if not server.saved:
         console.print("[dim]No profile was written.[/dim]")
-    return 0
+        return 0
+    if getattr(args, "no_scan", False):
+        console.print(
+            "\nNext: [bold]footprint scan[/bold] to run the audit, "
+            "then [bold]footprint report --open[/bold]."
+        )
+        return 0
+    console.print("\n[bold]Running footprint scan…[/bold]")
+    code = cmd_scan(_scan_args_for(output))
+    if code != 0:
+        return code
+    if not output.exists():
+        console.print("\n[bold]Opening footprint report…[/bold]")
+        return cmd_report(_report_args_for(output, open_report=True))
+    return code
+
+
+def _scan_args_for(profile: Path) -> argparse.Namespace:
+    """Namespace for the scan that follows a saved setup profile."""
+    return argparse.Namespace(
+        config=str(profile),
+        db=None,
+        verbose=False,
+        no_color=False,
+        dry_run=False,
+        only="all",
+        max_queries=None,
+        offline=False,
+        enrich=False,
+        enrich_limit=25,
+        no_report=False,
+        redact=None,
+        keep_profile=False,
+        yes=False,
+    )
+
+
+def _report_args_for(profile: Path, *, open_report: bool) -> argparse.Namespace:
+    """Namespace for opening the report written by the chained scan."""
+    return argparse.Namespace(
+        config=str(profile),
+        db=None,
+        verbose=False,
+        no_color=False,
+        output=None,
+        open=open_report,
+        redact=None,
+        no_redact=False,
+        keep_profile=False,
+    )
 
 
 def cmd_run(args: argparse.Namespace) -> int:

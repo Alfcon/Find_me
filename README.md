@@ -37,15 +37,9 @@ python3 -m venv .venv
 pip install -e .
 
 # 2. Fill in identifiers, search options, and any API keys in the local
-#    setup page. It writes profile.yaml when you click Save.
+#    setup page. Saving writes profile.yaml; stopping the server then runs
+#    footprint scan and opens the report.
 footprint setup
-
-# 3. Run the audit: searches, checks, and the named HTML report with the
-#    removal plan (add --enrich to fetch result pages for evidence).
-footprint scan
-
-# 4. Open the report.
-footprint report --open
 ```
 
 ### Windows (PowerShell)
@@ -66,19 +60,12 @@ py -3.12 -m venv .venv     # or: python -m venv .venv
 # call the venv interpreter directly instead:
 #   .\.venv\Scripts\python.exe -m pip install -e .
 #   .\.venv\Scripts\footprint.exe setup
-#   .\.venv\Scripts\footprint.exe scan
-#   .\.venv\Scripts\footprint.exe report --open
 pip install -e .
 
 # 2. Fill in identifiers, search options, and any API keys in the local
-#    setup page (same command as above).
+#    setup page (same command as above). Stopping it runs the scan and
+#    opens the report.
 footprint setup
-
-# 3. Run the audit (same command as above).
-footprint scan
-
-# 4. Open the report (same command as above).
-footprint report --open
 ```
 
 `footprint setup` opens a one-page form on `127.0.0.1`. It asks for your name, email, phone,
@@ -86,32 +73,35 @@ city and country, plus search engines, query limits, region, ignored domains, an
 API keys — with no flags to remember. `profile.yaml` is written only when you press save, and
 API keys are never written to disk.
 
+Stopping the setup server — Ctrl+C, the **Stop setup and run the scan** button, or the
+`--timeout` limit — then runs `footprint scan` and opens the report with
+`footprint report --open`.
+
 Already have a `profile.yaml`? Skip `setup` and go straight to `footprint scan`.
 
-What these commands do, in order:
+What happens after you save the form, in order:
 
-1. `footprint setup` writes `profile.yaml` from the form.
-2. `footprint scan` builds the searches and checks, stores findings, and writes
+1. `footprint scan` builds the searches and checks, stores findings, and writes
    `reports/<Your-Name>-footprint-report.html` with the removal plan, broker directory, and
    request templates. Add `--enrich` to fetch each public result page for evidence.
-3. `footprint report --open` opens that report.
+2. `footprint report --open` opens that report.
 
-`footprint scan` asks before its first network request (`-y` skips that), and clears
-`profile.yaml` after a successful run unless `--keep-profile` is used.
+`footprint scan` asks before its first network request, and clears `profile.yaml` after a
+successful run unless `--keep-profile` is used.
 
-Preview every query first with `footprint scan --dry-run`; it makes no requests and writes no
-database.
+Prefer the steps by hand? `footprint setup --no-scan` writes the profile and stops, then run:
+
+```bash
+footprint scan --dry-run   # preview every query, no requests
+footprint scan             # search, check, store findings
+footprint report --open    # rebuild and open the report
+```
 
 No install? The module entry point works from the project root:
 
 ```bash
 python3 -m footprint setup        # macOS / Linux
-python3 -m footprint scan
-python3 -m footprint report --open
-
 python -m footprint setup         # Windows
-python -m footprint scan
-python -m footprint report --open
 ```
 
 To see the full experience immediately, without any personal data or network requests:
@@ -130,8 +120,9 @@ This writes `reports/demo-report.html` using clearly labelled, reserved `example
 browser:
 
 ```bash
-footprint setup              # open the form and wait
+footprint setup              # open the form; stopping it runs the scan and report
 footprint setup --no-open    # print the address instead of launching a browser
+footprint setup --no-scan    # write the profile only; no scan afterwards
 ```
 
 The page writes the same `profile.yaml` as `footprint init`: identifiers, search engines, query
@@ -144,8 +135,9 @@ API keys are optional and **never written to disk**. The page checks their shape
 shows ready-to-paste `export` (macOS/Linux), `$env:` (PowerShell), and `setx` (Windows) commands.
 
 The server listens only on loopback, requires the one-time token in the printed address on every
-request, and stops when you press Ctrl+C, click **Stop the setup server**, or after `--timeout`
-seconds (default 30 minutes).
+request, and stops when you press Ctrl+C, click **Stop setup and run the scan**, or after
+`--timeout` seconds (default 30 minutes). Stopping after a save runs `footprint scan` and opens
+the report; add `--no-scan` to stop after writing `profile.yaml`.
 
 ---
 
@@ -279,7 +271,8 @@ footprint run                  One command: profile + scan + enrich + report
 footprint run --fresh          Re-enter identifiers before the one-command run
 footprint run --keep-profile   Keep profile.yaml after the one-command run
 footprint init                 Create a private profile.yaml (advanced)
-footprint setup                Fill in profile.yaml and API keys in a local web page
+footprint setup                Setup page; stopping it runs the scan and opens the report
+footprint setup --no-scan      Write the profile only, without running the scan
 footprint searches             Print exact Google/Bing/DDG links to open yourself
 footprint scan                 Search public sources and store findings
 footprint scan --dry-run       Show queries without making requests
