@@ -12,7 +12,7 @@ Everything is stored locally. No account, no cloud sync, no telemetry. The tool 
 
 ---
 
-## Quick start: one command
+## Quick start: setup, then scan
 
 Shells differ in where the virtual environment lives and how it is activated. Pick the block for
 your terminal — the `footprint` commands themselves are identical.
@@ -36,9 +36,16 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -e .
 
-# 2. Run the complete audit: profile, searches, checks, page enrichment,
-#    named HTML report, removal plan, then clear profile.yaml.
-footprint run --open
+# 2. Fill in identifiers, search options, and any API keys in the local
+#    setup page. It writes profile.yaml when you click Save.
+footprint setup
+
+# 3. Run the audit: searches, checks, and the named HTML report with the
+#    removal plan (add --enrich to fetch result pages for evidence).
+footprint scan
+
+# 4. Open the report.
+footprint report --open
 ```
 
 ### Windows (PowerShell)
@@ -58,55 +65,53 @@ py -3.12 -m venv .venv     # or: python -m venv .venv
 # If Activate.ps1 is blocked by the execution policy, skip activation and
 # call the venv interpreter directly instead:
 #   .\.venv\Scripts\python.exe -m pip install -e .
-#   .\.venv\Scripts\footprint.exe run --open
+#   .\.venv\Scripts\footprint.exe setup
+#   .\.venv\Scripts\footprint.exe scan
+#   .\.venv\Scripts\footprint.exe report --open
 pip install -e .
 
-# 2. Run the complete audit (same command as above)
-footprint run --open
+# 2. Fill in identifiers, search options, and any API keys in the local
+#    setup page (same command as above).
+footprint setup
+
+# 3. Run the audit (same command as above).
+footprint scan
+
+# 4. Open the report (same command as above).
+footprint report --open
 ```
 
-`footprint run` prompts for your name, email, phone, city and country if the profile is missing.
-You can also pass everything in one line.
+`footprint setup` opens a one-page form on `127.0.0.1`. It asks for your name, email, phone,
+city and country, plus search engines, query limits, region, ignored domains, and the optional
+API keys — with no flags to remember. `profile.yaml` is written only when you press save, and
+API keys are never written to disk.
 
-**macOS / Linux (bash, zsh)** — `\` continues the line:
+Already have a `profile.yaml`? Skip `setup` and go straight to `footprint scan`.
 
-```bash
-footprint run \
-  --name "Alex Example" \
-  --email "alex@example.com" \
-  --phone "+61 400 000 000" \
-  --location "Melbourne, Australia" \
-  --country Australia \
-  --open
-```
+What these commands do, in order:
 
-**Windows (PowerShell)** — the continuation character is a backtick (`` ` ``), not `\`, or put
-the whole command on a single line:
+1. `footprint setup` writes `profile.yaml` from the form.
+2. `footprint scan` builds the searches and checks, stores findings, and writes
+   `reports/<Your-Name>-footprint-report.html` with the removal plan, broker directory, and
+   request templates. Add `--enrich` to fetch each public result page for evidence.
+3. `footprint report --open` opens that report.
 
-```powershell
-footprint run `
-  --name "Alex Example" `
-  --email "alex@example.com" `
-  --phone "+61 400 000 000" `
-  --location "Melbourne, Australia" `
-  --country Australia `
-  --open
-```
+`footprint scan` asks before its first network request (`-y` skips that), and clears
+`profile.yaml` after a successful run unless `--keep-profile` is used.
 
-What the single command does, in order:
-
-1. Creates or loads `profile.yaml` (`--fresh` to re-enter identifiers).
-2. Builds the same searches and checks as the detailed workflow.
-3. Fetches selected public result pages for evidence (`--no-enrich` to skip).
-4. Writes `reports/<Your-Name>-footprint-report.html`.
-5. Includes the removal plan, broker directory, and request templates in the report.
-6. Clears `profile.yaml` unless `--keep-profile` is used.
+Preview every query first with `footprint scan --dry-run`; it makes no requests and writes no
+database.
 
 No install? The module entry point works from the project root:
 
 ```bash
-python3 -m footprint run --open   # macOS / Linux
-python -m footprint run --open    # Windows
+python3 -m footprint setup        # macOS / Linux
+python3 -m footprint scan
+python3 -m footprint report --open
+
+python -m footprint setup         # Windows
+python -m footprint scan
+python -m footprint report --open
 ```
 
 To see the full experience immediately, without any personal data or network requests:
@@ -121,8 +126,8 @@ This writes `reports/demo-report.html` using clearly labelled, reserved `example
 
 ## Setup page
 
-Prefer a form to command flags? `footprint setup` serves a one-page setup form on `127.0.0.1`
-and opens it in your default browser:
+`footprint setup` serves a one-page setup form on `127.0.0.1` and opens it in your default
+browser:
 
 ```bash
 footprint setup              # open the form and wait
