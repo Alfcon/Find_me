@@ -2,8 +2,10 @@
 #
 # Copy this file to profile.yaml and replace the examples with your own
 # identifiers. `python -m footprint init` creates the same structure safely.
+# `python -m footprint setup` does the same through a local web form.
 #
 # This file is personal data. Keep it private: chmod 600 profile.yaml
+# On Windows: icacls profile.yaml /inheritance:r /grant:r "$($env:USERNAME):(F)"
 # API keys are read from environment variables, never from this file.
 
 version: 1

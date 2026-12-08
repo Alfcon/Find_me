@@ -13,6 +13,7 @@ from footprint.config import (
     load_config,
     write_config,
 )
+from tests.helpers import assert_private_file
 
 
 class ConfigTests(unittest.TestCase):
@@ -52,7 +53,7 @@ class ConfigTests(unittest.TestCase):
             config = load_config(path)
             self.assertEqual(config.profile.display_name, "Alex Example")
             self.assertEqual(config.profile.emails, ["alex@example.com"])
-            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            assert_private_file(self, path)
             self.assertTrue(config.db_path.is_absolute())
             self.assertFalse(config.db_path.exists())
             self.assertEqual(config.report_path.name, "Alex-Example-footprint-report.html")

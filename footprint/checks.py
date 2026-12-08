@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 from bs4 import BeautifulSoup
 
+from .breaches import HIBP_BREACH_DIRECTORY, site_url
 from .config import AppConfig
 from .http import HttpClient, HttpError, friendly_http_error
 from .models import Finding
@@ -818,6 +819,7 @@ class CheckRunner:
                 risk = str(breach.get("password_risk") or "").casefold()
                 if "password" in {part.casefold() for part in data} or risk not in {"", "unknown"}:
                     password_risk = True
+                domain = str(breach.get("domain") or "").strip()
                 breach_details.append(
                     {
                         "breach": name,
@@ -825,7 +827,8 @@ class CheckRunner:
                         "records": breach.get("xposed_records"),
                         "data": data,
                         "password_risk": risk,
-                        "domain": breach.get("domain"),
+                        "domain": domain,
+                        "url": site_url(domain),
                     }
                 )
             names = list(dict.fromkeys(name for name in names if name))
@@ -1210,6 +1213,7 @@ class CheckRunner:
                     severity = "high"
                 date = str(breach.get("BreachDate") or "")
                 pwn_count = int(breach.get("PwnCount") or 0)
+                domain = str(breach.get("Domain") or "").strip()
                 snippet = " · ".join(
                     part
                     for part in [
@@ -1226,7 +1230,7 @@ class CheckRunner:
                         category="breach",
                         source="Have I Been Pwned",
                         title=f"Email exposed in the {name} breach",
-                        url=f"https://haveibeenpwned.com/PwnedWebsites#{quote(name)}",
+                        url=HIBP_BREACH_DIRECTORY,
                         snippet=compact(snippet, 400),
                         identifier=email,
                         identifier_type="email",
@@ -1238,7 +1242,8 @@ class CheckRunner:
                             "provider": "hibp",
                             "breach": name,
                             "title": breach.get("Title"),
-                            "domain": breach.get("Domain"),
+                            "domain": domain,
+                            "site_url": site_url(domain),
                             "breach_date": date,
                             "pwn_count": pwn_count,
                             "data_classes": data_classes,
@@ -1257,6 +1262,7 @@ def mask_breach_details(details: dict[str, Any]) -> dict[str, Any]:
         "breach",
         "title",
         "domain",
+        "site_url",
         "breach_date",
         "pwn_count",
         "data_classes",

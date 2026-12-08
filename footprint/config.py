@@ -486,6 +486,10 @@ def load_config(path: str | Path | None = None, db_path: str | Path | None = Non
 
 
 def config_permission_warning(path: Path) -> str | None:
+    if os.name == "nt":
+        # Windows files always report 0o666 mode bits; confidentiality is
+        # governed by ACLs, not POSIX modes, so there is nothing to warn about.
+        return None
     try:
         mode = path.stat().st_mode & 0o777
     except OSError:

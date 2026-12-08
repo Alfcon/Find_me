@@ -27,6 +27,25 @@ pip install -e .
 footprint run --open
 ```
 
+**Windows (PowerShell)** — the activation script lives in `Scripts\`, and `python3` is often a Microsoft Store stub, so use `py` or `python`:
+
+```powershell
+cd Find_me
+
+# 1. Install (Python 3.12+)
+py -3.12 -m venv .venv     # or: python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# If Activate.ps1 is blocked by the execution policy, skip activation and
+# call the venv interpreter directly instead:
+#   .\.venv\Scripts\python.exe -m pip install -e .
+#   .\.venv\Scripts\footprint.exe run --open
+pip install -e .
+
+# 2. Run the complete audit (same command as above)
+footprint run --open
+```
+
 `footprint run` prompts for your name, email, phone, city and country if the profile is missing. You can also pass everything in one line:
 
 ```bash
@@ -48,7 +67,7 @@ What the single command does, in order:
 5. Includes the removal plan, broker directory, and request templates in the report.
 6. Clears `profile.yaml` unless `--keep-profile` is used.
 
-No install? The module entry point works from the project root:
+No install? The module entry point works from the project root (`python -m footprint run --open` on Windows):
 
 ```bash
 python3 -m footprint run --open
@@ -61,6 +80,31 @@ footprint demo --open
 ```
 
 This writes `reports/demo-report.html` using clearly labelled, reserved `example.com` data.
+
+---
+
+## Setup page
+
+Prefer a form to command flags? `footprint setup` serves a one-page setup form on `127.0.0.1`
+and opens it in your default browser:
+
+```bash
+footprint setup              # open the form and wait
+footprint setup --no-open    # print the address instead of launching a browser
+```
+
+The page writes the same `profile.yaml` as `footprint init`: identifiers, search engines, query
+limits, region, ignored domains, and the third-party checks that may receive your email. An
+existing profile is pre-filled, and replacing it needs an explicit tick.
+
+![The setup page](docs/setup-page.png)
+
+API keys are optional and **never written to disk**. The page checks their shape locally, then
+shows ready-to-paste `export` (macOS/Linux), `$env:` (PowerShell), and `setx` (Windows) commands.
+
+The server listens only on loopback, requires the one-time token in the printed address on every
+request, and stops when you press Ctrl+C, click **Stop the setup server**, or after `--timeout`
+seconds (default 30 minutes).
 
 ---
 
@@ -150,6 +194,15 @@ chmod 600 profile.yaml
 $EDITOR profile.yaml
 ```
 
+On Windows (PowerShell):
+
+```powershell
+Copy-Item config.example.yaml profile.yaml
+# Restrict the file to your account only (replaces inherited permissions):
+icacls profile.yaml /inheritance:r /grant:r "$($env:USERNAME):(F)"
+notepad profile.yaml
+```
+
 The profile supports:
 
 ```yaml
@@ -183,6 +236,7 @@ footprint run                  One command: profile + scan + enrich + report
 footprint run --fresh          Re-enter identifiers before the one-command run
 footprint run --keep-profile   Keep profile.yaml after the one-command run
 footprint init                 Create a private profile.yaml (advanced)
+footprint setup                Fill in profile.yaml and API keys in a local web page
 footprint searches             Print exact Google/Bing/DDG links to open yourself
 footprint scan                 Search public sources and store findings
 footprint scan --dry-run       Show queries without making requests
@@ -399,6 +453,15 @@ Set `HIBP_API_KEY` and keep `checks.breaches: true` for the most established bre
 
 Without an HIBP key, the scanner uses the free [XposedOrNot](https://xposedornot.com/) breach index if `checks.xposedornot` is enabled. That means your email is sent to XposedOrNot instead. Set `xposedornot: false` if you do not want that. HIBP remains the preferred source.
 
+Each breach record links back to the service that was breached. The report's **Where to
+investigate** block and its *Site* column point at the company's own site (for example
+`adobe.com`), so you can sign in, change the password, and review active sessions. The same
+links appear in `footprint show <id>` and in the `breach_sites` column of
+`footprint export --format csv`. Breaches with no known site (for example `Collection #1`)
+show no site link and keep their breach-index entry instead.
+
+![Breach finding with links to the affected sites](docs/breach-links.png)
+
 ---
 
 ## Data broker directory
@@ -510,6 +573,15 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -e .
 python3 -m unittest discover -v
+```
+
+On Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e .
+python -m unittest discover -v
 ```
 
 Project layout:

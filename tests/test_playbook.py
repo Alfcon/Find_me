@@ -60,13 +60,15 @@ class PlaybookTests(unittest.TestCase):
                 identifier_type="email",
                 severity="critical",
                 confidence=0.99,
-                details={"breach": "Example"},
+                details={"breach": "Example", "domain": "example.com"},
             )
         )
         plan = build_plan(self.store, self.config, self.catalog)
         action = next(action for action in plan.actions if action.category == "breach")
         self.assertEqual(action.priority, "P0")
         self.assertIn("Secure accounts", action.title)
+        self.assertEqual(action.url, "https://example.com/")
+        self.assertIn("example.com", action.detail)
 
     def test_removed_findings_are_not_active_actions(self):
         finding_id, _, _ = self.store.upsert_finding(

@@ -20,6 +20,7 @@ from rich.text import Text
 
 from . import __version__
 from .analyze import classify_domain
+from .breaches import finding_links, site_label
 from .brokers import category_label, load_catalog
 from .config import (
     AppConfig,
@@ -40,6 +41,7 @@ from .queries import build_queries
 from .report import render_report
 from .scan import Scanner, scan_exit_code
 from .search import direct_search_url, engine_label
+from .setup_page import SetupPageServer
 from .util import (
     canonical_url,
     compact,
@@ -52,6 +54,28 @@ from .util import (
 
 console = Console()
 ERR_CONSOLE = Console(stderr=True)
+
+
+def _configure_output_encoding() -> None:
+    """Stop non-ASCII output from crashing on legacy Windows code pages.
+
+    When stdout is redirected or piped on Windows, Python encodes with the ANSI
+    code page (for example cp1252), where glyphs such as "✓", "·", and "—" raise
+    UnicodeEncodeError. Prefer UTF-8 and fall back to replacing unencodable
+    characters so a report path can never abort a command.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            try:
+                reconfigure(errors="replace")
+            except (OSError, ValueError):
+                pass
+
 
 STATUS_LABELS = {
     "new": "new",
@@ -92,7 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Find your public digital footprint and build a removal plan. "
             "Local-first, self-audit only, no automated opt-out submissions."
         ),
-        epilog="Start with: footprint init, then footprint scan",
+        epilog="Start with: footprint setup (browser form) or footprint init, then footprint scan",
     )
     parser.add_argument("--version", action="version", version=f"Find My Footprint {__version__}")
     parser.add_argument("-c", "--config", default=None, help="Path to profile.yaml")
@@ -113,6 +137,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--location", action="append", default=[], help="City/region (repeatable)")
     p_init.add_argument("--website", action="append", default=[], help="Website/domain (repeatable)")
     p_init.add_argument("--country", default="Australia", help="Country for removal guidance")
+
+    p_setup = sub.add_parser(
+        "setup",
+        help="Fill in the profile and optional API keys in a local web page",
+    )
+    p_setup.add_argument("--output", "-o", default="profile.yaml", help="Where to write the profile")
+    p_setup.add_argument("--force", action="store_true", help="Allow replacing an existing profile without a tick")
+    p_setup.add_argument("--host", default="127.0.0.1", help="Loopback address to listen on")
+    p_setup.add_argument("--port", type=int, default=0, help="Port to listen on; 0 picks a free one")
+    p_setup.add_argument(
+        "--timeout",
+        type=int,
+        default=1800,
+        help="Stop the page after this many seconds (0 waits until interrupted)",
+    )
+    p_setup.add_argument("--no-open", action="store_true", help="Print the address instead of opening a browser")
 
     p_run = sub.add_parser(
         "run",
@@ -347,6 +387,73 @@ def cmd_init(args: argparse.Namespace) -> int:
     if not getattr(args, "for_run", False):
         console.print("\nNext: [bold]python -m footprint scan --dry-run[/bold] to preview the queries.")
         console.print("Then: [bold]python -m footprint scan[/bold]")
+    return 0
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    output = Path(args.output).expanduser()
+    if not output.is_absolute():
+        output = (Path.cwd() / output).resolve()
+    if not 0 <= args.port <= 65535:
+        ERR_CONSOLE.print("[red]--port must be between 0 and 65535[/red]")
+        return 2
+    timeout = None if args.timeout <= 0 else float(args.timeout)
+    try:
+        server = SetupPageServer(
+            output=output,
+            force=args.force,
+            host=args.host,
+            port=args.port,
+            on_save=lambda path: console.print(
+                f"\n[green]✓[/green] Profile written to [bold]{escape(str(path))}[/bold]"
+            ),
+            log=(lambda message: console.print(f"[dim]{escape(message)}[/dim]"))
+            if getattr(args, "verbose", False)
+            else None,
+        )
+    except ConfigError as exc:
+        ERR_CONSOLE.print(f"[red]{escape(str(exc))}[/red]")
+        return 2
+    except OSError as exc:
+        ERR_CONSOLE.print(
+            f"[red]Could not start the setup page on {escape(args.host)}:{args.port}: "
+            f"{escape(str(exc))}[/red]"
+        )
+        return 2
+
+    console.print(
+        Panel(
+            "Fill in your identifiers, search options, and any API keys in the browser.\n\n"
+            "The page only listens on this machine. API keys are format-checked there and shown "
+            "as shell commands — they are never written to profile.yaml or the report.\n\n"
+            f"[bold]{escape(server.url)}[/bold]",
+            title="Setup page",
+            border_style="green",
+        )
+    )
+    if output.exists() and not args.force:
+        console.print(
+            f"[yellow]Note:[/yellow] {escape(str(output))} exists; the page asks before replacing it."
+        )
+    if args.no_open:
+        console.print("[dim]Open that address in a browser. Press Ctrl+C when you are done.[/dim]")
+    else:
+        console.print("[dim]Opening the setup page in your browser. Press Ctrl+C when you are done.[/dim]")
+        try:
+            webbrowser.open(server.url)
+        except Exception:  # a missing browser must not stop the server
+            console.print("[dim]Could not open a browser automatically; use the address above.[/dim]")
+    try:
+        server.serve(timeout=timeout)
+    except KeyboardInterrupt:
+        console.print("\n[dim]Setup page stopped.[/dim]")
+    finally:
+        server.stop()
+    if server.saved:
+        console.print("\nNext: [bold]footprint scan --dry-run[/bold] to preview the queries.")
+        console.print("Then: [bold]footprint scan[/bold]")
+    else:
+        console.print("[dim]No profile was written.[/dim]")
     return 0
 
 
@@ -801,15 +908,27 @@ def _print_finding_detail(finding: dict[str, Any], config: AppConfig) -> None:
         table.add_column("Date")
         table.add_column("Records", justify="right")
         table.add_column("Data exposed", overflow="fold")
+        table.add_column("Site", overflow="fold")
         for breach in breaches[:20]:
             if isinstance(breach, dict):
+                records = breach.get("records")
+                try:
+                    records_text = f"{int(records):,}" if records else "—"
+                except (TypeError, ValueError):
+                    records_text = str(records)
                 table.add_row(
                     escape(str(breach.get("breach") or breach.get("name") or "—")),
                     escape(str(breach.get("date") or "—")),
-                    escape(str(breach.get("records") or "—")),
+                    escape(records_text),
                     escape(", ".join(map(str, breach.get("data") or []))),
+                    escape(site_label(str(breach.get("domain") or "")) or "—"),
                 )
         console.print(table)
+    links = finding_links(finding)
+    if links:
+        console.print("[bold]Where it happened[/bold] (open, sign in, change the password, review sessions)")
+        for link in links[:20]:
+            console.print(f"  • {escape(link['label'])} · {escape(link['url'])}")
     enrichment = details.get("enrichment")
     if isinstance(enrichment, dict):
         if enrichment.get("status") == "ok":
@@ -1482,6 +1601,7 @@ def _findings_csv(findings: Iterable[dict[str, Any]], profile, requests: list[di
         "source",
         "title",
         "url",
+        "breach_sites",
         "identifier",
         "identifier_type",
         "confidence",
@@ -1511,6 +1631,7 @@ def _findings_csv(findings: Iterable[dict[str, Any]], profile, requests: list[di
         )
         enrichment = (row.get("details") or {}).get("enrichment") or {}
         row["page_enrichment"] = enrichment.get("status", "")
+        row["breach_sites"] = "; ".join(link["url"] for link in finding_links(finding))
         request = request_by_finding.get(int(finding["id"]), {})
         row["request_status"] = request.get("status", "")
         row["request_due"] = request.get("due_at", "")
@@ -1521,6 +1642,7 @@ def _findings_csv(findings: Iterable[dict[str, Any]], profile, requests: list[di
 
 
 def main(argv: list[str] | None = None) -> int:
+    _configure_output_encoding()
     parser = build_parser()
     args = parser.parse_args(argv)
     if not args.command:
@@ -1532,6 +1654,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         handlers = {
             "init": cmd_init,
+            "setup": cmd_setup,
             "run": cmd_run,
             "scan": cmd_scan,
             "report": cmd_report,

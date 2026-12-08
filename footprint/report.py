@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import __version__
+from .breaches import finding_links, site_url
 from .brokers import category_label, load_catalog
 from .config import AppConfig
 from .data_points import LABELS, infer_data_points, inventory
@@ -18,6 +19,7 @@ from .search import direct_search_url, engine_label
 from .util import (
     Redactor,
     compact,
+    domain_of,
     iso_now,
     parse_iso,
     safe_href,
@@ -749,7 +751,18 @@ def _render_point_chips(points, redactor: Redactor, limit: int = 12) -> str:
     return f'<div class="finding-data"><div class="finding-data-label">What this source appears to show</div><div class="data-points">{"".join(chips)}</div></div>'
 
 
-def _render_breach_details(details: dict[str, Any], redactor: Redactor) -> str:
+def _records_label(value: Any) -> str:
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return str(value or "—")
+
+
+def _render_breach_details(finding: dict[str, Any], redactor: Redactor) -> str:
+    if str(finding.get("kind") or finding.get("category") or "") != "breach":
+        return ""
+    details = finding.get("details") or {}
+    blocks: list[str] = []
     breaches = details.get("breaches")
     if isinstance(breaches, list) and breaches:
         rows = []
@@ -758,20 +771,56 @@ def _render_breach_details(details: dict[str, Any], redactor: Redactor) -> str:
                 continue
             data = breach.get("data") or []
             data_text = ", ".join(redactor.text(str(item)) for item in data[:10])
+            site = site_url(str(breach.get("domain") or ""))
+            site_cell = _safe_link(site, domain_of(site), "text-link") if site else "—"
             rows.append(
                 f"<tr><td>{e(redactor.text(str(breach.get('breach') or breach.get('name') or 'Breach')))}</td>"
                 f"<td>{e(str(breach.get('date') or breach.get('breach_date') or '—'))}</td>"
-                f"<td>{e(str(breach.get('records') or breach.get('pwn_count') or '—'))}</td>"
-                f"<td>{e(data_text or '—')}</td></tr>"
+                f"<td>{e(_records_label(breach.get('records') or breach.get('pwn_count')))}</td>"
+                f"<td>{e(data_text or '—')}</td>"
+                f"<td>{site_cell}</td></tr>"
             )
         if rows:
-            return f"""<div class="detail-block"><span>Breach detail</span>
-<div class="table-wrap compact-table"><table><thead><tr><th>Breach</th><th>Date</th><th>Records</th><th>Data exposed</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div></div>"""
+            blocks.append(
+                f"""<div class="detail-block"><span>Breach detail</span>
+<div class="table-wrap compact-table"><table><thead><tr><th>Breach</th><th>Date</th><th>Records</th><th>Data exposed</th><th>Site</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div></div>"""
+            )
+
+    links = finding_links(finding)
+    record_url = safe_href(str(finding.get("url") or ""))
+    if record_url:
+        if details.get("provider") == "hibp":
+            record_note_text = f'Breach record: {_safe_link(record_url, "Have I Been Pwned entry", "text-link")}'
+        else:
+            source = str(finding.get("source") or "").strip() or "breach index"
+            record_note_text = f'Breach index: {_safe_link(record_url, source, "text-link")}'
+        record_note = f'<p class="panel-note">{record_note_text}</p>'
+    else:
+        record_note = ""
+    if links:
+        chips = "".join(_safe_link(item["url"], item["label"], "data-point") for item in links)
+        blocks.append(
+            '<div class="detail-block"><span>Where to investigate</span>'
+            f'<div class="data-points">{chips}</div>'
+            '<p class="panel-note">Open each service, sign in, change the password, and review '
+            "active sessions and app passwords. If you reused that password, change it everywhere "
+            "else it was used. A breach record is evidence of exposure, not proof the password "
+            "still works.</p>"
+            f"{record_note}</div>"
+        )
+        return "".join(blocks)
+
     classes = details.get("data_classes") or details.get("exposed_data") or []
     if isinstance(classes, list) and classes:
         chips = "".join(f'<span class="data-point">{e(redactor.text(str(item)))}</span>' for item in classes[:16])
-        return f'<div class="detail-block"><span>Data exposed</span><div class="data-points">{chips}</div></div>'
-    return ""
+        blocks.append(f'<div class="detail-block"><span>Data exposed</span><div class="data-points">{chips}</div></div>')
+    elif record_url:
+        blocks.append(
+            '<div class="detail-block"><span>Where to investigate</span>'
+            '<p class="panel-note">The index did not report a site for this record.</p>'
+            f"{record_note}</div>"
+        )
+    return "".join(blocks)
 
 
 def _render_enrichment(details: dict[str, Any], redactor: Redactor) -> str:
@@ -849,7 +898,7 @@ def _render_findings(
         notes_html = f'<p class="finding-notes"><strong>Notes:</strong> {e(notes)}</p>' if notes else ""
         points = infer_data_points(finding, config.profile)
         point_html = _render_point_chips(points, redactor)
-        breach_html = _render_breach_details(details, redactor)
+        breach_html = _render_breach_details(finding, redactor)
         enrichment_html = _render_enrichment(details, redactor)
         cards.append(
             f"""

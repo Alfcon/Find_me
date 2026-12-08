@@ -2,10 +2,23 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
+import unittest
 from pathlib import Path
 
 from footprint.config import AppConfig, BrokersConfig, Profile, ReportConfig, SearchConfig
+
+
+def assert_private_file(case: unittest.TestCase, path: Path) -> None:
+    """Assert a personal-data file is owner-only where the OS supports it.
+
+    Windows has no POSIX mode bits (writable files always report 0o666), so the
+    mode check only applies on POSIX systems.
+    """
+    case.assertTrue(path.is_file())
+    if os.name != "nt":
+        case.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
 
 def make_config(base: Path, *, redact: bool = False) -> AppConfig:

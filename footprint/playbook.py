@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
+from .breaches import finding_links
 from .brokers import BrokerCatalog
 from .config import AppConfig, Profile
 from .db import Store
@@ -284,9 +285,17 @@ def _finding_action(
         breach_count = int(details.get("breach_count") or 0)
         breach_label = breach or (f"{breach_count} known breaches" if breach_count else "a known breach")
         title = f"Secure accounts exposed in {breach_label}"
+        sites = finding_links(finding)
+        if len(sites) == 1:
+            # Send the plan straight to the breached service when there is one.
+            url = sites[0]["url"]
+        site_names = [site["label"] for site in sites[:5]]
+        if len(sites) > len(site_names):
+            site_names.append(f"{len(sites) - len(site_names)} more")
         detail = (
             "Your email appears in a known breach. This does not mean the password is "
             "currently usable, but reused credentials are the main risk."
+            + (" Affected services: " + ", ".join(site_names) + "." if site_names else "")
         )
         steps = [
             "Change the password for the breached service and any account that reused it.",

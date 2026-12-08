@@ -12,7 +12,7 @@ from footprint.demo import demo_config, run_demo, seed_demo
 from footprint.db import Store
 from footprint.models import Finding
 from footprint.report import render_report
-from tests.helpers import make_config
+from tests.helpers import assert_private_file, make_config
 
 
 class ReportTests(unittest.TestCase):
@@ -28,10 +28,12 @@ class ReportTests(unittest.TestCase):
             self.assertGreaterEqual(len(soup.select("#broker-table tbody tr")), 10)
             self.assertIn("Results about you", text)
             self.assertIn("What each site appears to have", text)
+            self.assertIn("Where to investigate", text)
+            self.assertIn("https://adobe.com/", text)
             self.assertGreaterEqual(len(soup.select(".site-card")), 1)
             self.assertGreaterEqual(len(soup.select(".inventory-chip")), 1)
             self.assertGreaterEqual(len(soup.select(".finding-data")), 1)
-            self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+            assert_private_file(self, output)
             payload = json.loads(soup.select_one("#report-data").string)
             self.assertFalse(payload["redacted"])
             self.assertEqual(payload["profile"]["name"], "Jordan Example")

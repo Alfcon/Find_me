@@ -38,6 +38,7 @@ class CheckTests(unittest.TestCase):
             self.assertEqual(finding.severity, "critical")
             self.assertEqual(finding.details["breach_count"], 2)
             self.assertEqual(finding.source, "XposedOrNot")
+            self.assertEqual(finding.details["breaches"][0]["url"], "https://example.com/")
 
     def test_github_commits_creates_finding(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -96,6 +97,14 @@ class CheckTests(unittest.TestCase):
                     runner.outcome.findings[1].fingerprint,
                 )
                 self.assertEqual(runner.outcome.findings[0].severity, "critical")
+                self.assertEqual(
+                    runner.outcome.findings[0].details["site_url"],
+                    "https://example.com/",
+                )
+                self.assertEqual(
+                    runner.outcome.findings[0].url,
+                    "https://haveibeenpwned.com/PwnedWebsites",
+                )
             finally:
                 if old is None:
                     os.environ.pop("HIBP_API_KEY", None)

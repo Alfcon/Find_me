@@ -158,6 +158,7 @@ def seed_demo(config: AppConfig) -> Store:
                 "breach": "Adobe",
                 "title": "Adobe",
                 "domain": "adobe.com",
+                "site_url": "https://adobe.com/",
                 "breach_date": "2013-10-04",
                 "pwn_count": 152445165,
                 "data_classes": ["Email addresses", "Password hints", "Passwords", "Usernames"],
